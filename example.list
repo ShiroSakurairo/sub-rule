@@ -1,22 +1,62 @@
-#rules
-- DOMAIN,ad.com,REJECT
-- DOMAIN-SUFFIX,google.com,auto
-- DOMAIN-KEYWORD,google,auto
-- DOMAIN-REGEX,^abc.*com,PROXY
-- IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+rules:
+# ===== 域名类 =====
+- DOMAIN,ad.com,REJECT                      # 完整域名匹配，只匹配 ad.com 本身
+- DOMAIN-SUFFIX,google.com,auto             # 域名后缀匹配，匹配 google.com 和所有子域名，但不匹配 content-google.com
+- DOMAIN-KEYWORD,google,auto                # 域名关键字匹配，域名里含 google 就中
+- DOMAIN-WILDCARD,*.google.com,auto         # 通配符匹配，只支持 * (零个或多个字符) 和 ? (一个字符)
+- DOMAIN-REGEX,^abc.*com,PROXY              # 域名正则匹配
+- GEOSITE,youtube,PROXY                     # 匹配 Geosite 里的域名集合
 
-#classical #text
-DOMAIN-SUFFIX,google.com
-DOMAIN-KEYWORD,google
-DOMAIN,ad.com
-IP-CIDR,127.0.0.0/8
+# ===== 目标 IP 类 =====
+- IP-CIDR,127.0.0.0/8,DIRECT,no-resolve     # 匹配 IP 段，no-resolve 表示不为此触发 DNS 解析
+- IP-CIDR6,2620:0:2d0:200::7/32,auto        # 和 IP-CIDR 效果一样，只是个别名
+- IP-SUFFIX,8.8.8.8/24,PROXY                # 匹配 IP 后缀范围
+- IP-ASN,13335,DIRECT                       # 匹配 IP 所属的 ASN
+- GEOIP,CN,DIRECT                           # 匹配 IP 所属国家代码
 
-#domain #text
-.blogger.com
-*.microsoft.com
-+.xboxlive.com
-books.itunes.apple.com
+# ===== 来源 IP 类 =====
+- SRC-GEOIP,cn,DIRECT                       # 匹配来源 IP 所属国家代码
+- SRC-IP-ASN,9808,DIRECT                    # 匹配来源 IP 所属 ASN
+- SRC-IP-CIDR,192.168.1.201/32,DIRECT       # 匹配来源 IP 段
+- SRC-IP-SUFFIX,192.168.1.201/8,DIRECT      # 匹配来源 IP 后缀范围
 
-#classical #text
-192.168.1.0/24
-10.0.0.0.1/32
+# ===== 端口类 =====
+- DST-PORT,80,DIRECT                        # 匹配请求目标端口，支持端口范围
+- SRC-PORT,7777,DIRECT                      # 匹配请求来源端口，支持端口范围
+
+# ===== 入站类 =====
+- IN-PORT,7890,PROXY                        # 匹配入站端口，支持端口范围
+- IN-TYPE,SOCKS/HTTP,PROXY                  # 匹配入站类型，示例用 / 分隔多个类型
+- IN-USER,mihomo,PROXY                      # 匹配入站用户名，用 / 分隔多个用户名
+- IN-NAME,ss,PROXY                          # 匹配入站名称 (listeners 里的 name)
+- REMATCH-NAME,rematch1,PROXY               # 匹配 rematch 出站写入的名称
+
+# ===== 进程路径类 =====
+- PROCESS-PATH,/usr/bin/wget,PROXY          # 完整进程路径匹配 (Linux 写法)
+- PROCESS-PATH,C:\Program Files\Google\Chrome\Application\chrome.exe,PROXY  # 同上 (Windows 写法)
+- PROCESS-PATH-WILDCARD,/usr/*/wget,PROXY   # 进程路径通配符，只支持 * 和 ?
+- PROCESS-PATH-REGEX,.*bin/wget,PROXY       # 进程路径正则
+- PROCESS-PATH-REGEX,(?i).*Application\\chrome.*,PROXY  # 正则，(?i) 表示忽略大小写
+
+# ===== 进程名称类 =====
+- PROCESS-NAME,curl,PROXY                   # 进程名匹配
+- PROCESS-NAME,chrome.exe,PROXY             # 进程名匹配 (Windows)
+- PROCESS-NAME,com.termux,PROXY             # Android 平台可以匹配包名
+- PROCESS-NAME-WILDCARD,*telegram*,PROXY    # 进程名通配符，Android 可匹配包名
+- PROCESS-NAME-REGEX,curl$,PROXY            # 进程名正则，Android 可匹配包名
+- PROCESS-NAME-REGEX,(?i)Telegram,PROXY     # 正则，忽略大小写
+- PROCESS-NAME-REGEX,.*telegram.*,PROXY     # 正则，名字里含 telegram
+- UID,1001,DIRECT                           # 匹配 Linux USER ID
+
+# ===== 网络 / 标记类 =====
+- NETWORK,udp,DIRECT                        # 匹配 tcp 或 udp
+- DSCP,4,DIRECT                             # 匹配 DSCP 标记 (仅限 tproxy udp 入站)
+
+# ===== 引用 / 逻辑 / 兜底 =====
+- RULE-SET,providername,proxy               # 引用规则集合，需要先配置 rule-providers
+- AND,((DOMAIN,baidu.com),(NETWORK,UDP)),DIRECT   # 逻辑与：条件全部满足才中，注意括号
+- OR,((NETWORK,UDP),(DOMAIN,baidu.com)),REJECT    # 逻辑或：满足任一条件就中
+- NOT,((DOMAIN,baidu.com)),PROXY            # 逻辑非：不满足条件才中
+- SUB-RULE,(NETWORK,tcp),sub-rule           # 条件满足后跳转到子规则，注意括号
+
+- MATCH,auto                                # 匹配所有请求，无需条件，一般放最后兜底
